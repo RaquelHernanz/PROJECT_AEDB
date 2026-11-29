@@ -4,20 +4,13 @@ Crossover operator for multiple sequence alignments (MSA).
 This module contains the functions needed to perform the crossover
 operator: two parent MSAs are split at a chosen column (the second 
 parent at the equivalent residues) and the halves are recombined into two offspring.
-
-Note: a MSA is represented as a list of strings, one per sequence, where
-gaps are indicated by '-'. All strings of a valid MSA have the same
-length and there are no columns made only of gaps.
 """
-
 
 #-------------------------------------------- IMPORTS -------------------------------------------
 import random 
 from Scoring_2 import sum_of_pairs
 import utils
 from utils import GAP
-
-
 
 #-------------------------------------------- AUXILIAR FUNCTIONS -------------------------------------------
 
@@ -87,9 +80,9 @@ def index_at_residue(sequence: str, n_residues: int) -> int:
 
 def split_at(msa: list[str], split_indexes: list[int]) -> tuple[list[str], list[str], list[int]]:
     """
-    Split each MSA sequence at its own index (previously obtained from index_at_residue). 
-    The idea is to obtain the parent sequences (left and right) from spliting each MSA sequence, 
-    and how many residues are in total on the left (l) parent sequences 
+    Split each MSA sequence at its own index (previously obtained from index_at_residue).
+    The idea is to obtain the left and right parts of the parent from splitting each MSA
+    sequence, and how many residues each sequence keeps on the left part. 
 
     Parameters
     - msa: list[str]. Alignment to split, one string per sequence.
@@ -103,7 +96,7 @@ def split_at(msa: list[str], split_indexes: list[int]) -> tuple[list[str], list[
     Example
     split_at(["ATC-G-G-TT"], [3]) -> (["ATC"], ["-G-G-TT"], [3])
 
-    left        right     residues
+    left        right     residues at left
     ATC        -G-G-TT    3
     A-C        CGC-ATC    2
     A-C        CG--ATC    2
@@ -275,6 +268,8 @@ def generate_offspring(parent1: list[str], parent2: list[str], split_column: int
     3. The parts of `parent2` are padded with gaps to make them
        rectangular.
     4. The halves are swapped, merged and cleaned of gap-only columns.
+    5. Check whether both parents actually contain the exact same original sequences, 
+    in the same order, ignoring gaps:
 
     Parameters:
     - parent1: list[str]. First parent MSA (split by column).
@@ -286,8 +281,9 @@ def generate_offspring(parent1: list[str], parent2: list[str], split_column: int
     - offspring1: list[str]. Left part of `parent1` + right part of `parent2`.
     - offspring2: list[str]. Left part of `parent2` + right part of `parent1`.
 
-    Raises ValueError: If the parents have a different number of sequences or if
-                       `split_column` is outside [0, len(parent1[0])].
+    Raises ValueError: If a parent is empty or not rectangular, if the parents have a
+                different number of sequences or different ungapped sequences,
+                or if `split_column` is not an int in [0, len(parent1[0])].
 
     Example:
     offspring1 = left(p1) + right(p2)  offspring2 = left(p2) + right(p1)
@@ -296,7 +292,8 @@ def generate_offspring(parent1: list[str], parent2: list[str], split_column: int
     A-C--CGATC                         A--CCG--ATC
     """
 
-    ############## Verifications ##################
+    # Verifications of the MSA parents before generating offspring
+
     # 1. Check that parents are not empty
     if not parent1 or not parent2:
         raise ValueError("Parents cannot be empty.")
@@ -309,7 +306,6 @@ def generate_offspring(parent1: list[str], parent2: list[str], split_column: int
     parent1_length = len(parent1[0])
     parent2_length = len(parent2[0])
 
-
     for seq in parent1:
         if len(seq) != parent1_length:
             raise ValueError("Parent1 is not a valid rectangular MSA.")
@@ -317,10 +313,9 @@ def generate_offspring(parent1: list[str], parent2: list[str], split_column: int
         if len(seq) != parent2_length:
             raise ValueError("Parent2 is not a valid rectangular MSA.")
 
-    """5. Checks whether both parents actually contain the exact same original sequences, 
-    in the same order, ignoring gaps:
-
-    Ex. Two alignments are compatible, because, when removing the gaps, the sequences are identical
+    """
+    Check from statement 5. Ex. Two alignments are compatible, because, 
+    when removing the gaps, the sequences are identical
         parent1 = ["ATC-G", "A-CCG"]
         parent2 = ["AT-CG", "AC-CG"]
 
@@ -361,31 +356,48 @@ def generate_offspring(parent1: list[str], parent2: list[str], split_column: int
     return offspring1, offspring2
 
 
-
 #-------------------------------------------- CROSSOVER -------------------------------------------
 
-def crossover(parent1: list[str], parent2: list[str], sub_matrix: dict[str, dict[str, int]], gap: int) -> list[str]:
-  """
-    Apply one-point crossover at a random column and return the highest-scoring offspring.
+def crossover(parent1: list[str], parent2: list[str], sub_matrix: dict[str, dict[str, int]], gap: int, rng: random.Random) -> list[str]:
     """
-  # 1. Choose a random split column (avoiding the ends 0 and max length)
-  msa_length = len(parent1[0])
-  if msa_length > 1:
-    split_column = random.randint(1, msa_length - 1)
-  else:
-    split_column = 0
+    The split column is chosen at random between 1 and len(parent1[0]) - 1
+    (the ends are avoided because they would just copy the parents).
 
-  # 2. Generate the two offspring
-  offspring1, offspring2 = generate_offspring(parent1, parent2, split_column)
+    Both offspring from `generate_offspring` are scored with the
+    sum-of-pairs score and only the best one is kept, as required by the
+    project statement ("if crossover generates two new individuals, only
+    the best one should be kept").
 
-  # 3. Evaluate both offspring and return only the best one (highest score)
-  score1 = sum_of_pairs(offspring1, sub_matrix, gap)
-  score2 = sum_of_pairs(offspring2, sub_matrix, gap)
+    Parameters
+    - parent1: list[str]. First parent MSA.
+    - parent2: list[str]. Second parent MSA, with the same ungapped sequences as `parent1`.
+    - sub_matrix: dict[str, dict[str, int]]. Substitution matrix used for scoring.
+    - gap: int. Gap penalty (negative value).
 
-  if score1 >= score2:
-    return offspring1
-  else: 
-      return offspring2
+    Returns: list[str]. The offspring with the highest sum-of-pairs score
+             (offspring1 if there is a tie). It is always a valid MSA.
+
+    Raises ValueError: same cases as `generate_offspring`.
+
+    """
+    # 1. Choose a random split column (avoiding the ends 0 and max length)
+    msa_length = len(parent1[0])
+    if msa_length > 1:
+        split_column = rng.randint(1, msa_length - 1)
+    else:
+        split_column = 0
+        
+    # 2. Generate the two offspring
+    offspring1, offspring2 = generate_offspring(parent1, parent2, split_column)
+    
+    # 3. Evaluate both offspring and return only the best one (highest score)
+    score1 = sum_of_pairs(offspring1, sub_matrix, gap)
+    score2 = sum_of_pairs(offspring2, sub_matrix, gap)
+    
+    if score1 >= score2:
+        return offspring1
+    else: 
+        return offspring2
 
 #-------------------------------------------- TESTS -------------------------------------------
 

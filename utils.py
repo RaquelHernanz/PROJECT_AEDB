@@ -1,4 +1,13 @@
-#Install biopython for the project and script (pip install biopython)
+"""
+Shared helpers for the genetic MSA algorithm.
+
+Contains the GAP constant, the substitution matrix builders/readers,
+the FASTA reader and small MSA utilities (printing, gap-only column
+detection, cleaning and validation) used by the other modules.
+"""
+
+#-------------------------------------------- IMPORTS -------------------------------------------
+#Install biopython for the project (pip install biopython)
 import Bio
 from Bio import SeqIO
 
@@ -7,6 +16,10 @@ from Bio import SeqIO
 GAP = "-"
 
 #-------------------------------------------- SUBMATRIX FUNCTIONS -------------------------------------------
+
+"""
+This functions were provided in class. 
+"""
 
 def make_sub_matrix(match: int, mismatch: int, alphabet: str) -> dict:
     sub_matrix = {}
@@ -37,7 +50,20 @@ def read_sub_matrix(path: str) -> dict:
 #-------------------------------------------- FASTA FILE -------------------------------------------
 
 def read_fasta(filename): 
-    """Reading the FASTA file. Returns a list with all sequences."""
+    """
+    Reading the FASTA file. and return its sequences (identifiers are discarded).
+
+    Sequences are converted to uppercase so that they match the keys of
+    the substitution matrix. The file may have any extension (.fa,
+    .fasta, .txt) and sequences may have different lengths.
+
+    Parameters
+    - filename: str. Path to the FASTA file.
+
+    Returns: list[str]. Unaligned sequences, in the same order as in the file.
+
+    Raises ValueError: if the file contains no sequences.
+    """
 
     # SeqIO.parse lê qualquer extensão (.fasta, .txt, .fa) diretamente
     records = list(SeqIO.parse(filename, "fasta"))
@@ -177,8 +203,7 @@ def is_valid_msa(msa: list[str], original_sequences: list[str]) -> bool:
     return True
 
 if __name__ == "__main__":
-    FILE = "cytochromes.fa"   # <- cambia por vuestro archivo
-
+    FILE = "cytochromes.fa"   # <- Our file 
     seqs = read_fasta(FILE)
     print(len(seqs))                                   # nº of expected seqs
     print([len(s) for s in seqs])                      # expected lenght
@@ -193,3 +218,5 @@ if __name__ == "__main__":
     True
     False
     """
+    matrix = read_sub_matrix("blosum62.mat")
+    print(matrix) #Works 

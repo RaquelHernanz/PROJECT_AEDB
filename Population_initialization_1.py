@@ -1,4 +1,11 @@
+"""
+Population initialization for the genetic MSA algorithm.
 
+Random MSAs are created as in SAGA: random leading gaps per sequence,
+padding at the end and removal of gap-only columns.
+"""
+
+#-------------------------------------------- IMPORTS -------------------------------------------
 import random as r
 import utils
 from utils import GAP
@@ -7,21 +14,27 @@ from utils import GAP
 
 def random_msa(sequences: list[str], max_offset: int, rng: r.Random) -> list[str]:
   """
-  Create the initial population of MSAs (Multiple Sequence Alignments) (SAGA approach).
+  Create the initial population of MSAs (Multiple Sequence Alignments).
 
-    Parameters:
-    - sequences: list[str]. Unaligned sequences (no gaps).
-    - max_offset: int. Maximum number of leading gaps per sequence.
-    - rng: random.Random. Random number generator (seeded, for reproducibility).
+  A random number of gaps (between 0 and `max_offset`) is added at the
+  beginning of each sequence, the sequences are padded with gaps at the
+  end to the same length, and gap-only columns are removed.
 
-    Returns: a list[str] of random MSAs from the sequences present in the FASTA file. 
-    - Invalid sequences do not occur (eg. columns containing only gaps).
+  Parameters:
+  - sequences: list[str]. Unaligned sequences (no gaps).
+  - max_offset: int. Maximum number of leading gaps per sequence.
+  - rng: random.Random. Random number generator (seeded, for reproducibility).
 
-    Example 
-    with offsets of 1, 0, 2:
-        ACGTAC   ->  -ACGTAC--
-        AGTC     ->  AGTC-----
-        ACCGTTA  ->  --ACCGTTA
+  Returns: a list[str] of random MSAs from the sequences present in the FASTA file. 
+  - Invalid sequences do not occur (eg. columns containing only gaps).
+
+  Raises ValueError: if `max_offset` is negative.
+
+  Example 
+  with offsets of 1, 0, 2:
+      ACGTAC   ->  -ACGTAC--
+      AGTC     ->  AGTC-----
+      ACCGTTA  ->  --ACCGTTA
 
   """
   #In case of max_offset is negative
@@ -46,7 +59,7 @@ def random_msa(sequences: list[str], max_offset: int, rng: r.Random) -> list[str
   #Subtracts the sequence length from the maximum length to find the number of gaps needed
   for sequence in aligned_sequences:
     gaps_needed = max_length - len(sequence)    
-    new_sequence = sequence + "-" * gaps_needed
+    new_sequence = sequence + GAP * gaps_needed
     padded_sequences.append(new_sequence)
     
   #3. Remove gap-only columns with 'clean_alignment'. (e.g. if every offset is >= 1, the first 
@@ -60,6 +73,9 @@ def random_msa(sequences: list[str], max_offset: int, rng: r.Random) -> list[str
 def initialize_population(sequences: list[str], population_size: int, max_offset: int, seed: int) -> list[list[str]]:
     """
     Generate an initial population of random MSAs. 
+
+     A single random.Random(seed) generator is shared by all calls to
+    `random_msa`, so the same seed always gives the same population.
 
     Parameters:
     - sequences: list[str]. Unaligned sequences (no gaps).
@@ -87,7 +103,7 @@ def initialize_population(sequences: list[str], population_size: int, max_offset
 if __name__ == "__main__":
     seqs = ["ACGTAC", "AGTC", "ACCGTTA"]
 
-    # random_msa: valid MSA (rows, lenght, without column gaps, intact residues)
+    # random_msa: valid MSA (rows, length, without column gaps, intact residues)
     msa = random_msa(seqs, 3, r.Random(0))
     utils.print_msa(msa)
     print(utils.is_valid_msa(msa, seqs)) # True
@@ -95,6 +111,7 @@ if __name__ == "__main__":
     # max_offset = 0 -> without initial gaps
     msa0 = random_msa(seqs, 0, r.Random(0))
     print(all(not row.startswith(GAP) for row in msa0[:1])) # True
+    print(all(not row.startswith(GAP) for row in msa0)) #True
 
     # initialize_population: sequences, size, offset and seed reproducibility
     pop = initialize_population(seqs, 50, 3, seed=1)

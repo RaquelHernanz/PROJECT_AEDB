@@ -1,3 +1,11 @@
+"""
+Scoring of MSAs with the sum-of-pairs score.
+
+Works with BLOSUM62 (proteins, read with utils.read_sub_matrix) or with
+a match/mismatch matrix (DNA, built with utils.make_sub_matrix), and a
+linear gap penalty.
+"""
+#-------------------------------------------- IMPORTS -------------------------------------------
 import utils
 from utils import GAP
 
@@ -15,14 +23,16 @@ def pair_score(char1: str, char2: str, sub_matrix: dict[str, dict[str, int]], ga
     - sub_matrix : dict[str, dict[str, int]]. Substitution matrix.
     - gap : int. Gap penalty (negative value).
 
-    Returns: int. 0 if both are gaps, `gap` if only one is a gap, otherwise the score from `sub_matrix`.
+    Returns: int. 0 if both are gaps or  both char are unknow ("X"), `gap` if only 
+        one is a gap, otherwise the score from `sub_matrix`.
     """
 
     if char1 == GAP and char2 == GAP:
         return 0
     if char1 == GAP or char2 == GAP:
         return gap
-    #X represents an unknown or undetermined amino acid (We do not assign a reward or penalty based on an identity we do not know)
+    #X represents an unknown or undetermined amino acid 
+    # (We do not assign a reward or penalty based on an identity we do not know)
     if char1 == "X" or char2 == "X":
         return 0
     return sub_matrix[char1][char2]
@@ -41,6 +51,8 @@ def score_pairwise(seq1: str, seq2: str, sub_matrix: dict[str, dict[str, int]], 
     - gap: int. Gap penalty (negative value).
 
     Returns: int. Sum of `pair_score` over all columns.
+
+    Raises ValueError: if the sequences have different lengths.
     """
     #Check if the sequences have the same length
     if len(seq1) != len(seq2):
@@ -65,11 +77,10 @@ def sum_of_pairs(msa: list[str], sub_matrix: dict[str, dict[str, int]], gap: int
     - gap : int. Gap penalty (negative value).
 
     Returns: 
-    - int. Total score (higher is better).
-
-     To implement
-        - Add `score_pairwise(msa[i], msa[j], sub_matrix, gap)` for every
-          pair of sequences with i < j (each pair counted once).
+    - int. Total score or sum of `score_pairwise` over
+      every pair of rows (i < j). The higher the better.
+    
+    Raises ValueError: if the MSA has fewer than two rows or rows of different lengths.
     """
     #Confirm that the MSA has at least two sequences
     if len(msa) < 2:

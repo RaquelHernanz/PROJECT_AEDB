@@ -1,22 +1,23 @@
-import random as r
-import utils
-from utils import GAP, clean_alignment, print_msa, is_valid_msa
-
-#-------------------------------------------- MUTATION OPERTATORS -------------------------------------------
-#Mutations add more diversity to the population.
-
-
-############# Rules for every mutation operator ###############################
 """
+Mutation operators for the genetic MSA algorithm. This module provides 
+mutations, which add diversity to the population by changing where the gaps are placed.
+
+Rules for every mutation operator:
+
 - return a new MSA, never modify the original;
 - never change the order of the residues;
 - keep all rows with the same length;
 - finish with clean_alignment;
 - return an unchanged copy if the chosen sequence has no gaps.
+
 """
+#-------------------------------------------- IMPORTS -------------------------------------------
+import random as r
+import utils
+from utils import GAP, clean_alignment, print_msa, is_valid_msa
 
 
-############### Auxiliary functions #############################################
+#-------------------------------------------- AUXILIARY FUNCTIONS -------------------------------------------
 
 def find_gap_blocks(sequence: str) -> list[tuple[int, int]]:
     """
@@ -50,8 +51,7 @@ def find_gap_blocks(sequence: str) -> list[tuple[int, int]]:
     return gap_blocks
 
 
-
-##### Mutation 1 :Gap insertion of random size at a random position on a single sequence #####
+#------------------------- Mutation 1 :Gap insertion of random size at a random position on a single sequence ---------------------------
 
 def insert_gap_block(msa: list[str], rng: r.Random) -> list[str]:
     """
@@ -64,6 +64,7 @@ def insert_gap_block(msa: list[str], rng: r.Random) -> list[str]:
     Returns: list[str]. New, valid MSA.
 
     Example
+    With position 3 in sequence 2 chosen and k = 2
       row 2:  -AC + -- + GT-   →  -AC--GT-
       rest:   +"--" in the end →  A-CGGT--
     """
@@ -92,19 +93,25 @@ def insert_gap_block(msa: list[str], rng: r.Random) -> list[str]:
 
     return clean_alignment(copy)
 
-
-
-############# Mutation 2:Deletion of a random gap block ##################################
+#------------------------- Mutation 2:Deletion of a random gap block ---------------------------
 
 def delete_gap_block(msa: list[str], rng: r.Random) -> list[str]:
     """
-    Delete a random gap block.
+    Delete a random gap block from a sequence*. 
+    
+    *To keep the alignment length intact we have to append at the end of the
+    modified sequence a gap block with the same lenght as the one removed
 
     Parameters
     - msa : list[str]. Alignment to mutate (must not be modified).
     - rng : random.Random. Random number generator.
 
     Returns: list[str]. New, valid MSA.
+
+    Example:
+    In row 1 it is detected a block in (2, 4)
+      AC--GT  →  ACGT--
+
     """
 
     #step 1: Choose a sequence that has gaps (use `find_gap_blocks`).
@@ -121,7 +128,7 @@ def delete_gap_block(msa: list[str], rng: r.Random) -> list[str]:
 
     # Only return unchanged copy if NO sequence in the MSA has gaps        
     if seqs_with_gaps ==[]: 
-     return copy 
+        return copy 
 
     #step 2: Choose a random sequence index from the ones that have gaps
     position: int = rng.choice(seqs_with_gaps)
@@ -129,21 +136,20 @@ def delete_gap_block(msa: list[str], rng: r.Random) -> list[str]:
     #step 3: Remove one of its gap blocks.
     #  - Selects a pair of coordinates from the blocks list and stores the first number in start and the second in end.
     blocks: list[tuple[int, int]] = find_gap_blocks(copy[position])
+
     start, end = rng.choice(blocks)
 
     block_size: int = end - start
     seq: str = copy[position]
 
-
     #step 4: Restore the length: add gaps at the end of that sequence
     copy[position] = seq[:start] + seq[end:] + (GAP * block_size)
-
 
     #step 5: Finish with `clean_alignment`
     return clean_alignment(copy) 
 
 
-################ Mutation 7: Move a gap block one position in either direction ##################################
+#---------------- Mutation 7: Move a gap block one position in either direction -------------------
 
 def move_gap_block(msa: list[str], rng: r.Random) -> list[str]:
     """
@@ -154,6 +160,11 @@ def move_gap_block(msa: list[str], rng: r.Random) -> list[str]:
     - rng : random.Random. Random number generator.
 
     Returns: list[str]. New, valid MSA.
+
+    Example:
+    In this sequence the block (2, 4)
+      left:   AC--GT  →  A--CGT
+      right:  AC--GT  →  ACG--T
 
     """
 
@@ -193,7 +204,6 @@ def move_gap_block(msa: list[str], rng: r.Random) -> list[str]:
     if start == 0 and end == len(copy[i]):
         return copy
     
-
     """
     We should ckeck if the movement is posible:
 
@@ -201,7 +211,7 @@ def move_gap_block(msa: list[str], rng: r.Random) -> list[str]:
     of the sequence (without this check, seq[start-1] = seq[-1] 
     would silently grab the last character)
 
-    with this ckeck: direction ← right
+    With this ckeck: direction ← right
     We can move to the right instead
     """
 
@@ -240,13 +250,11 @@ def move_gap_block(msa: list[str], rng: r.Random) -> list[str]:
 
     return clean_alignment(copy)
         
-
-######################### Wrapper function ########################
-#chooses which mutation operator will be applied to the MSA.
+#----------------------- MUTATE FUNCTION --------------------------
 
 def mutate(msa: list[str], rng: r.Random) -> list[str]:
     """
-    Apply one mutation operator chosen at random.
+    Apply one mutation operator chosen at random. 
 
     Parameters
     - msa : list[str]. Alignment to mutate.
