@@ -38,13 +38,8 @@ if __name__ == "__main__":
     print(utils.is_valid_msa(["-ATCGGTT", "-ACCGCATC", "-ACCGATC"], original))      # False (lengths)
     print(utils.is_valid_msa(["-ATCGGTT-", "-ACCGCATC", "-ACCGATC-"], original))    # False (gap-only column)
 
-<<<<<<< HEAD
+
     sequences = utils.read_fasta("cytochromes.fa")
     blosum62 = utils.read_sub_matrix("blosum62.mat")
     print (sequences)
     print(blosum62)
-=======
-    # Uncomment when the files are in the same folder:
-    # identifiers, sequences = utils.read_fasta("cytochromes.fa") 
-    # blosum62 = utils.read_sub_matrix("blosum62.mat")
->>>>>>> 2cf8535c17b56e5cf736a103c69b9e3ba7e00c26
