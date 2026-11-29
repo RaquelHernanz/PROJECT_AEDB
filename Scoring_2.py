@@ -22,6 +22,9 @@ def pair_score(char1: str, char2: str, sub_matrix: dict[str, dict[str, int]], ga
         return 0
     if char1 == GAP or char2 == GAP:
         return gap
+    #X represents an unknown or undetermined amino acid (We do not assign a reward or penalty based on an identity we do not know)
+    if char1 == "X" or char2 == "X":
+        return 0
     return sub_matrix[char1][char2]
 
 #-------------------------------------------- SCORE PAIRWISE -------------------------------------------
@@ -89,6 +92,11 @@ if __name__ == "__main__":
     dna_matrix = utils.make_sub_matrix(2, -2, "ACGT")
     msa = ["ACGT", "A-GT", "AC-T"] #4
 
+    # Tests for unknown amino acid X
+    print(pair_score("X", "A", utils.make_sub_matrix(2, -2, "ACGT"), -3))  # 0
+    print(pair_score("X", "X", utils.make_sub_matrix(2, -2, "ACGT"), -3))  # 0
+    print(pair_score("X", "-", utils.make_sub_matrix(2, -2, "ACGT"), -3))  # -3
+
     # pair_score
     print(pair_score("A", "A", dna_matrix, -3))     # 2
     print(pair_score("A", "C", dna_matrix, -3))     # -2
@@ -103,3 +111,4 @@ if __name__ == "__main__":
     msa = ["ACGT", "A-GT", "AC-T"]
     print(sum_of_pairs(msa, dna_matrix, -3))                # 4   (3 + 3 - 2)
     print(sum_of_pairs(["A", "-", "-"], dna_matrix, -3))    # -6  (gap-gap cost 0)
+
