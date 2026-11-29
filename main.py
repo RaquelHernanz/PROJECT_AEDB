@@ -38,5 +38,5 @@ if __name__ == "__main__":
     print(utils.is_valid_msa(["-ATCGGTT-", "-ACCGCATC", "-ACCGATC-"], original))    # False (gap-only column)
 
     # Uncomment when the files are in the same folder:
-    # identifiers, sequences = read_fasta("cytochromes.fa")
-    # blosum62 = read_sub_matrix("blosum62.mat")
+    # identifiers, sequences = utils.read_fasta("cytochromes.fa") 
+    # blosum62 = utils.read_sub_matrix("blosum62.mat")
