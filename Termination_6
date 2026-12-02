@@ -1,0 +1,10 @@
+"""Stopping criteria of the genetic algorithm."""
+
+def update_best(best_msa: list[str], best_score: int, population: list[list[str]], scores: list[int], gens_without_improvement: int) -> tuple[list[str], int, int]:
+    """Update the best MSA found so far and the counter of generations without improvement."""
+    # 1. Find the highest score of this generation
+    # 2. If it beats best_score: update best_msa and best_score, reset the counter to 0
+    # 3. Otherwise: add 1 to the counter
+
+def should_stop(generation: int, max_generations: int, gens_without_improvement: int, patience: int) -> tuple[bool, str]:
+    """Return (True, reason) if max_generations or patience is reached, else (False, "")."""

@@ -137,6 +137,20 @@ def delete_gap_block(msa: list[str], rng: r.Random) -> list[str]:
     #  - Selects a pair of coordinates from the blocks list and stores the first number in start and the second in end.
     blocks: list[tuple[int, int]] = find_gap_blocks(copy[position])
 
+    # Delete the gap block position that is at the end of the 
+    # sequence, this way we avoid having to the operation: ATG-- ==> ATG ==> ATG-- 
+    block_removal: tuple[int, int] = ()
+    for block in blocks:
+        if (block[1] == len(copy[position])):
+            block_removal = block
+    # If we have a gap at the end of the sequence, we have to remove that gap position
+    # of the list 
+    if (block_removal != ()):
+        blocks.remove(block_removal)
+    # If the block was the only one fin_gaps_blocks detected, we have to return copy
+    if (len(blocks) == 0):
+        return copy
+    
     start, end = rng.choice(blocks)
 
     block_size: int = end - start
@@ -252,7 +266,7 @@ def move_gap_block(msa: list[str], rng: r.Random) -> list[str]:
         
 #----------------------- MUTATE FUNCTION --------------------------
 
-def mutate(msa: list[str], rng: r.Random) -> list[str]:
+def mutate(msa: list[str], rng: r.Random):
     """
     Apply one mutation operator chosen at random. 
 
@@ -260,17 +274,19 @@ def mutate(msa: list[str], rng: r.Random) -> list[str]:
     - msa : list[str]. Alignment to mutate.
     - rng : random.Random. Random number generator.
 
-    Returns: list[str]. New, valid MSA.
+    Returns: 
+    - list[str]. New, valid MSA.
+    - i: integer. Identifer key of the mutation
     """
     #We choose randomly the mutation we apply
     # We can reuse the rng object
     i: int = rng.randint(0,2)
     if (i ==0):
-        return insert_gap_block(msa, rng)
+        return insert_gap_block(msa, rng), i
     elif (i ==1):
-        return delete_gap_block(msa, rng)
+        return delete_gap_block(msa, rng), i
     else:
-        return move_gap_block(msa, rng)
+        return move_gap_block(msa, rng), i
 
 
 
@@ -306,8 +322,9 @@ if __name__ == "__main__":
     print("¿Valid?", is_valid_msa(resultado, originales))
 
     print("\nmutate:")
-    resultado = mutate(msa, rng)
+    resultado, i = mutate(msa, rng)
     print_msa(resultado)
+    print(i) #Should be 2 or move the gap
     print("¿Valid?", is_valid_msa(resultado, originales))
 
     print("\n¿Original without changes?", msa == ["AC--GT", "A-CGGT", "-ACGT-"])

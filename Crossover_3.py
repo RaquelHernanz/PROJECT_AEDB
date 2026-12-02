@@ -358,7 +358,7 @@ def generate_offspring(parent1: list[str], parent2: list[str], split_column: int
 
 #-------------------------------------------- CROSSOVER -------------------------------------------
 
-def crossover(parent1: list[str], parent2: list[str], sub_matrix: dict[str, dict[str, int]], gap: int, rng: random.Random) -> list[str]:
+def crossover(parent1: list[str], parent2: list[str], sub_matrix: dict[str, dict[str, int]], gap: int, rng: random.Random):
     """
     The split column is chosen at random between 1 and len(parent1[0]) - 1
     (the ends are avoided because they would just copy the parents).
@@ -374,8 +374,10 @@ def crossover(parent1: list[str], parent2: list[str], sub_matrix: dict[str, dict
     - sub_matrix: dict[str, dict[str, int]]. Substitution matrix used for scoring.
     - gap: int. Gap penalty (negative value).
 
-    Returns: list[str]. The offspring with the highest sum-of-pairs score
+    Returns: 
+    - list[str]. The offspring with the highest sum-of-pairs score
              (offspring1 if there is a tie). It is always a valid MSA.
+    - scorei. The score of the offspring 
 
     Raises ValueError: same cases as `generate_offspring`.
 
@@ -395,9 +397,9 @@ def crossover(parent1: list[str], parent2: list[str], sub_matrix: dict[str, dict
     score2 = sum_of_pairs(offspring2, sub_matrix, gap)
     
     if score1 >= score2:
-        return offspring1
+        return offspring1, score1
     else: 
-        return offspring2
+        return offspring2, score2
 
 #-------------------------------------------- TESTS -------------------------------------------
 

@@ -70,11 +70,11 @@ def random_msa(sequences: list[str], max_offset: int, rng: r.Random) -> list[str
 
 #--------------------- POPULATION INITIALIZATION -------------------------------------------------
 
-def initialize_population(sequences: list[str], population_size: int, max_offset: int, seed: int) -> list[list[str]]:
+def initialize_population(sequences: list[str], population_size: int, max_offset: int, rng: r.Random) -> list[list[str]]:
     """
     Generate an initial population of random MSAs. 
 
-     A single random.Random(seed) generator is shared by all calls to
+     A single rng (random.Random() generator) is shared by all calls to
     `random_msa`, so the same seed always gives the same population.
 
     Parameters:
@@ -86,8 +86,7 @@ def initialize_population(sequences: list[str], population_size: int, max_offset
     Return: list[list[str]]. Population (list of MSAs)."""
 
   
-    #1. Create a `random.Random(seed)` generator.
-    rng = r.Random(seed)
+    #1. Create the population 
     population = []
 
     if population_size < 1:
@@ -114,9 +113,9 @@ if __name__ == "__main__":
     print(all(not row.startswith(GAP) for row in msa0)) #True
 
     # initialize_population: sequences, size, offset and seed reproducibility
-    pop = initialize_population(seqs, 50, 3, seed=1)
+    pop = initialize_population(seqs, 50, 3, r.Random(0))
     print(len(pop))                                            # 50
     print(all(utils.is_valid_msa(m, seqs) for m in pop))       # True
-    print(pop == initialize_population(seqs, 50, 3, seed=1))   # True  (same seed)
-    print(pop == initialize_population(seqs, 50, 3, seed=2))   # False (other seed)
+    print(pop == initialize_population(seqs, 50, 3,  r.Random(0)))   # True  (same seed)
+    print(pop == initialize_population(seqs, 50, 3, r.Random(1)))   # False (other seed)
 

@@ -10,10 +10,11 @@ detection, cleaning and validation) used by the other modules.
 #Install biopython for the project (pip install biopython)
 import Bio
 from Bio import SeqIO
-
+import os
 #-------------------------------------------- CONSTANTS -------------------------------------------
 
 GAP = "-"
+MUTATION = {0:"insert", 1:"delete", 2:"move"}
 
 #-------------------------------------------- SUBMATRIX FUNCTIONS -------------------------------------------
 
@@ -69,13 +70,15 @@ def read_fasta(filename):
     records = list(SeqIO.parse(filename, "fasta"))
 
     #Biopython stores sequences as Seq objects. When converting to str
+    # We could also return the ids of the sequences.
+    ids = [record.id for record in records]
     sequences = [str(record.seq).upper() for record in records]
 
     # Check if the FASTA file contains sequences.
     if not sequences:
         raise ValueError("No sequences found in the FASTA file.")
 
-    return sequences 
+    return ids, sequences 
 
 #-------------------------------------------- PRINT MSA -------------------------------------------
 
@@ -88,6 +91,35 @@ def print_msa(msa: list[str]) -> None:
     """
     for sequence in msa:
         print(sequence)
+
+
+#-------------------------------------------- LOAD_SEQUENCES -------------------------------------------
+
+def load_sequences(path: str, sub_matrix: dict) -> tuple[list[str], list[str]]:
+    """Read a FASTA file and check that it can be aligned. Return (ids, sequences)."""
+    # 1. If the file does not exist (os.path.isfile): raise FileNotFoundError with the path
+    # 2. Call read_fasta(path)
+    # 3. At least 2 sequences (sum_of_pairs needs them), otherwise ValueError
+    # 4. No sequence contains GAP (input must be unaligned), otherwise ValueError
+    # 5. Every character is a key of sub_matrix; otherwise ValueError naming the character and sequence
+    # 6. Return ids and sequences
+
+#-------------------------------------------- PRINT MSA -------------------------------------------
+
+def write_msa(path: str, ids: list[str], msa: list[str], score: int, seed: int) -> None:
+    """Write the alignment to a text file (aligned FASTA), with score and seed in the header."""
+    
+#-------------------------------------------- PRINT MSA -------------------------------------------
+
+def ask_parameters() -> dict:
+    """Ask the user for the parameters. Pressing Enter keeps the default value."""
+    # 1. FASTA path (required): ask in a loop until load_sequences raises no error
+    # 2. Matrix: "Matrix [blosum62_withx.mat]: "; read it with read_sub_matrix
+    #    (read the matrix before step 1's check, since load_sequences needs it)
+    # 3. Seed: "Seed [42]: "; convert with int(), ask again on ValueError
+    # 4. Same for gap, pop_size, max_offset, elite_fraction, p_crossover,
+    #    max_generations, patience and output file
+    # 5. Return a dict with all parameters (including ids and sequences)
 
 #-------------------------------------------- GAP VERIFICATION IN MSA COLUMNS -------------------------------------------
 
@@ -204,7 +236,7 @@ def is_valid_msa(msa: list[str], original_sequences: list[str]) -> bool:
 
 if __name__ == "__main__":
     FILE = "cytochromes.fa"   # <- Our file 
-    seqs = read_fasta(FILE)
+    ids, seqs = read_fasta(FILE)
     print(len(seqs))                                   # nº of expected seqs
     print([len(s) for s in seqs])                      # expected lenght
     print(all(s == s.upper() for s in seqs))           # True
