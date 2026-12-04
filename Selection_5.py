@@ -57,10 +57,7 @@ def scores_to_fitness(scores: list[int]) -> list[float]:
 
 def select_elite(population: list[list[str]], scores: list[int], elite_fraction: float) -> tuple[list[list[str]], list[int]]:
     """Return the best round(N * elite_fraction) MSAs and their scores, unchanged."""
-    # 1. Sort the indexes by score, highest first
-    # 2. Return the MSAs and scores of the first ones
-
-
+    
     #1. Check if everything is correct.
     if len(population) != len(scores):
         raise ValueError("Population and scores must have the same length.")
