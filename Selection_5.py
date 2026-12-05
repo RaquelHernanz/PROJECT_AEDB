@@ -1,11 +1,26 @@
-"""Selection of the next generation: 
-evaluation, fitness, elitism and stochastic remainder selection."""
+"""
+Selection of the next generation for the genetic MSA algorithm.
+
+Selection decides which MSAs survive and which ones become parents of the
+next generation. As in SAGA (Notredame & Higgins, 1996), each generation is
+built in two parts:
+    1. Elitism: a fraction with the best MSA is copied unchanged (SAGA keeps the best half)
+    for our new population, so the best MSA is never lost. These are elite individuals
+    2. Stochastic remainder selection: for the rest of the new population, we select parent individuals 
+    from the old population and later they undergo crossover/mutations. These parent individuals are chosen with a 
+    probability proportional to their fitness, and could be from the elite popupulation or not. 
+
+NOTE: Scores and fitness are two different things:
+    - score: sum-of-pairs value of an MSA. Higher is better, and it can be negative.
+    - fitness: the score shifted so that it is strictly positive. Selection needs
+  it because a probability cannot be built from negative numbers.
+       
+"""
 
 #-------------------------------------------- IMPORTS -------------------------------------------
 import random as r
 import math
 from Scoring_2 import sum_of_pairs
-
 
 #-------------------------------------------- FUNCTIONS -------------------------------------------
 
@@ -13,7 +28,28 @@ from Scoring_2 import sum_of_pairs
 ###################### EVALUATE POPULATION ################################
 
 def evaluate_population(population: list[list[str]], sub_matrix: dict, gap: int) -> list[int]:
-    """Return the sum-of-pairs score of every MSA (used only for the initial population)."""
+    """
+    Compute the sum-of-pairs score of every MSA of a population.
+
+    It is only needed for the initial population: in later generations the
+    elite individuals keeps its score and every child is scored when it is created
+    (crossover already returns the score of the child).
+
+    Parameters
+    - population : list[list[str]]. List of MSAs.
+    - sub_matrix : dict. Substitution matrix (sub_matrix["A"]["C"]).
+    - gap : int. Gap penalty (negative value).
+
+    Returns: list[int]. scores[i] is the score of population[i] (same order).
+
+    Example (DNA matrix match = 2, mismatch = -2, gap = -3)
+      population = [["ACGT", "A-GT"],    ->  3
+                    ["ACGT", "-AGT"],    -> -1
+                    ["A-GT", "AC-T"],    -> -2
+                    ["---A", "CGT-"]]    -> -12
+      returns [3, -1, -2, -12]
+
+    """
     scores = []
 
     # 1. Loop over the population and call sum_of_pairs on each MSA
@@ -28,7 +64,30 @@ def evaluate_population(population: list[list[str]], sub_matrix: dict, gap: int)
 ###################### CONVERT SCORES TO FITNESS ################################
 
 def scores_to_fitness(scores: list[int]) -> list[float]:
-    """Turn scores (which may be negative) into strictly positive fitness values."""
+    """
+    Turn scores (which may be negative) into strictly positive fitness values.
+
+    Each score is shifted so that the worst one becomes a small positive value:
+        fitness_i = score_i - min_score + offset
+    where offset is 1% of the score range (max - min). If all scores are
+    equal, offset = 1.0, so every MSA gets the same fitness (same chance).
+    The order is kept: a better score always gives a higher fitness.
+
+    The offset is needed so that the worst MSA does not get fitness 0
+    (it would then have no chance at all of being chosen as a parent).
+
+    Parameters
+    - scores : list[int]. Sum-of-pairs scores of the population.
+
+    Returns: list[float]. fitness[i] > 0 for every i, same order as scores.
+             An empty list if scores is empty.
+
+    Example
+      scores  = [3, -1, -2, -12]
+      min = -12, max = 3, range = 15, offset = 0.15
+      fitness = [3 + 12 + 0.15, -1 + 12 + 0.15, -2 + 12 + 0.15, -12 + 12 + 0.15]
+              = [15.15, 11.15, 10.15, 0.15]
+    """
 
     if not scores:
         return []
@@ -56,7 +115,32 @@ def scores_to_fitness(scores: list[int]) -> list[float]:
 ###################### SELECT ELITE ################################
 
 def select_elite(population: list[list[str]], scores: list[int], elite_fraction: float) -> tuple[list[list[str]], list[int]]:
-    """Return the best round(N * elite_fraction) MSAs and their scores, unchanged."""
+    """
+    Return the best MSA sequences and their scores unchanged (with (ceil(N * elite_fraction)).
+
+    The elite is copied as it is to the next generation (elitism), so the
+    best MSA found is never lost. SAGA keeps the best half (elite_fraction = 0.5).
+    math.ceil rounds up, so any elite_fraction > 0 keeps at least the best MSA.
+
+    Parameters
+    - population : list[list[str]]. List of MSAs (N = len(population)).
+    - scores : list[int]. scores[i] is the score of population[i].
+    - elite_fraction : float. Fraction of the population to keep, between 0 and 1.
+
+    Returns: tuple[list[list[str]], list[int]].
+    - elite_population: copies of the best MSAs, from best to worst.
+    - elite_scores: their scores, in the same order.
+
+    Raises ValueError: if population and scores have different lengths or
+    elite_fraction is not between 0 and 1.
+
+    Example (N = 4, elite_fraction = 0.5 -> ceil(2.0) = 2 MSAs)
+    We have population of 4 sequences and we will keep the best two MSA sequences (0.5 the elitism fraction)
+      scores = [3, -1, -2, -12]
+      indexes sorted by score (best first): [0, 1, 2, 3]
+      returns ([population[0], population[1]], [3, -1])
+    
+    """
     
     #1. Check if everything is correct.
     if len(population) != len(scores):
@@ -65,19 +149,18 @@ def select_elite(population: list[list[str]], scores: list[int], elite_fraction:
 
     ## 2. Check if elite_fraction is between 0 and 1., because because elite_fraction represents a fraction of the population, 
     #     that is, the percentage of individuals we want to preserve through elitism.
-    if not 0 <= elite_fraction <= 1:
+    if not 0 <= elite_fraction < 1:
         raise ValueError("elite_fraction must be between 0 and 1.")
 
     # 3. Calculate the number of individuals to preserve.
-    n_elite = round(len(population) * elite_fraction)
+    n_elite = math.ceil(len(population) * elite_fraction)
 
-
-    ## 4. Sort the indexes by score, from highest to lowest. 
-    # I used AI for this part.
-    # - range(len(population)- Creates a sequence of positions from 0 up to the population size minus 1 
-    #                         (e.g., for 4 alignments in the population, this generates [0, 1, 2, 3])); 
-    # - key=lambda i: scores[i] - Takes i and returns its score (scores[i]); 
-    # - reverse= True- sorted() sorts from smallest to largest (ascending). With reverse=True, it sorts from the highest score to the lowest (descending).
+ 
+    # 4. Positions of the MSAs sorted by score, from highest to lowest (AI-assisted).
+    #    - range(len(population)): positions 0 .. N-1 (e.g. [0, 1, 2, 3] for N = 4)
+    #    - key=lambda i: scores[i]: positions are compared by their score
+    #    - reverse=True: descending order (best score first)
+    #   Example: scores = [-1, 3, -12, -2] -> sorted_indexes = [1, 0, 3, 2]
     sorted_indexes = sorted(range(len(population)), key=lambda i: scores[i], reverse=True)
 
 
@@ -85,11 +168,10 @@ def select_elite(population: list[list[str]], scores: list[int], elite_fraction:
     elite_scores = []
 
     # 5. Select the best individuals and their corresponding scores.
+    # From AI - How to make a copy of the list of strings (msa.copy()) avoid modifying the original population).
     for i in sorted_indexes[:n_elite]:
-        #I used AI for this part- Make a copy of the list of strings (msa.copy()) avoid modifying the original population).
-        elite_population.append(population[i].copy())       
-
-        elite_scores.append(scores[i])
+        elite_population.append(population[i].copy()) #Add the elite individuals
+        elite_scores.append(scores[i]) # Add their scores
 
     return elite_population, elite_scores
 
@@ -98,7 +180,39 @@ def select_elite(population: list[list[str]], scores: list[int], elite_fraction:
 ###################### STOCHASTIC REMAINDER SELECTION ################################
 
 def stochastic_remainder_selection(population: list[list[str]], fitness: list[float], n_parents: int, rng: r.Random) -> list[list[str]]:
-    """Select n_parents parents with stochastic remainder selection (as in SAGA)."""
+    """
+    Select n_parents parents with stochastic remainder selection. The idea
+    is to select several parent sequences that later undergo
+    mutations or crossover processes. This parents can come from the elite or non-elite population.
+
+    Each MSA has an expected number of copies proportional to its fitness:
+        e_i = fitness_i / sum(fitness) * n_parents
+    1. Deterministic part: each MSA from the popultaion is copied int(e_i) times (integer part).
+    2. Stochastic part: the remaining places are filled by a weighted random
+       draw (with replacement) where the weight of each MSA is its remainder
+       e_i - int(e_i).
+    Better MSAs get more copies, but every MSA keeps some chance.
+
+    Parameters
+    - population : list[list[str]]. Candidate parents.
+    - fitness : list[float]. Strictly positive fitness (from scores_to_fitness),
+      fitness[i] belongs to population[i].
+    - n_parents : int. Number of parents to select. It should be len(population) or N − n_elite 
+    - rng : random.Random. Random number generator (seeded, for reproducibility).
+
+    Returns: list[list[str]]. n_parents copies of MSAs (an MSA may appear
+             several times). An empty list if n_parents is 0.
+
+    Raises ValueError: if population and fitness have different lengths,
+    n_parents is negative, the population is empty or the total fitness is not positive.
+
+    Example (We neeed n_parents = 4 from A, B and C sequences)
+      fitness  = [3, 2, 1]                  sum = 6
+      e_i      = [3/6*4, 2/6*4, 1/6*4] = [2.0, 1.33, 0.67]
+      int(e_i) = [2, 1, 0]   -> parents: A, A, B   (3 places filled)
+      remainders = [0.0, 0.33, 0.67]
+      1 place left: drawn with weights [0.0, 0.33, 0.67] -> B (1/3) or C (2/3)
+    """
 
     # 1. Check if population and fitness have the same length.
     if len(population) != len(fitness):
@@ -119,8 +233,8 @@ def stochastic_remainder_selection(population: list[list[str]], fitness: list[fl
 
     total_fitness = sum(fitness)
 
-    # 4. Check that total fitness is finite and strictly positive.           #################### VERIFICA ESTO, NO TENGO CLARO SI ES NECESARIO
-    if total_fitness <= 0:
+    # 4. Check that total fitness is finite and strictly positive.           
+    if total_fitness <= 0 or any(f < 0 for f in fitness):
         raise ValueError("Total fitness must be strictly positive.")
     
     
@@ -154,7 +268,7 @@ def stochastic_remainder_selection(population: list[list[str]], fitness: list[fl
         selected = rng.choices(population, weights=remainders, k=remaining_slots)
 
         for parent in selected:
-            parents.append(parent.copy())
+            parents.append(parent.copy()) #We add that parent sequence without modifications
 
     return parents
 

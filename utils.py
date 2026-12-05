@@ -14,12 +14,13 @@ import os
 #-------------------------------------------- CONSTANTS -------------------------------------------
 
 GAP = "-"
-MUTATION = {0:"insert", 1:"delete", 2:"move"}
+MUTATION = {0:"INSERT", 1:"DELETE", 2:"MOVE"}
 
 #-------------------------------------------- SUBMATRIX FUNCTIONS -------------------------------------------
 
 """
-This functions were provided in class. 
+This functions were provided in class. Make_sub_matrix was used for 
+testing the scoring functions in module 2 (Scoring_2) for example  
 """
 
 def make_sub_matrix(match: int, mismatch: int, alphabet: str) -> dict:
@@ -46,7 +47,6 @@ def read_sub_matrix(path: str) -> dict:
         for i in range(len(alphabet)):
             sub_matrix[letter][alphabet[i]] = int(scores[i])
     return sub_matrix
-
 
 #-------------------------------------------- FASTA FILE -------------------------------------------
 
@@ -96,30 +96,213 @@ def print_msa(msa: list[str]) -> None:
 #-------------------------------------------- LOAD_SEQUENCES -------------------------------------------
 
 def load_sequences(path: str, sub_matrix: dict) -> tuple[list[str], list[str]]:
-    """Read a FASTA file and check that it can be aligned. Return (ids, sequences)."""
-    # 1. If the file does not exist (os.path.isfile): raise FileNotFoundError with the path
-    # 2. Call read_fasta(path)
-    # 3. At least 2 sequences (sum_of_pairs needs them), otherwise ValueError
-    # 4. No sequence contains GAP (input must be unaligned), otherwise ValueError
-    # 5. Every character is a key of sub_matrix; otherwise ValueError naming the character and sequence
-    # 6. Return ids and sequences
+    """
+    Read a FASTA file and check that its sequences can be aligned.
 
-#-------------------------------------------- PRINT MSA -------------------------------------------
+    Checks, in this order:
+    1. the file exists;
+    2. it has at least 2 sequences (sum_of_pairs needs two rows);
+    3. no sequence contains gaps (the input must be unaligned);
+    4. every residue is a key of the substitution matrix (so it can be scored).
+
+    Parameters
+    - path : str. Path to the FASTA file.
+    - sub_matrix : dict. Substitution matrix used to score the alignment.
+
+    Returns: tuple[list[str], list[str]]. (ids, sequences), in file order.
+
+    Raises
+    - FileNotFoundError: if the file does not exist.
+    - ValueError: if any of checks 2-4 fails (the message names the sequence).
+
+    Example (DNA matrix with alphabet "ACGT")
+      >s1          load_sequences("ok.fa", dna)  -> (["s1", "s2"], ["ACGT", "AGT"])
+      ACGT
+      >s2          if s2 were "AG-T" -> ValueError: Sequence s2 contains gaps ...
+      AGT          if s2 were "AGNT" -> ValueError: Character 'N' in sequence s2 ...
+    """
+    # 1. The file must exist
+    if not os.path.isfile(path):
+        raise FileNotFoundError(f"File not found: {path}")
+
+    # 2. Read the file (read_fasta already raises ValueError if it is empty)
+    ids, sequences = read_fasta(path)
+
+    # 3. sum_of_pairs needs at least two sequences
+    if len(sequences) < 2:
+        raise ValueError("At least 2 sequences are needed to build an alignment.")
+
+    for seq_id, sequence in zip(ids, sequences):
+        # 4. The input must be unaligned
+        if GAP in sequence:
+            raise ValueError(f"Sequence {seq_id} contains gaps; the input must be unaligned.")
+
+        # 5. Every residue must be in the substitution matrix
+        for char in sequence:
+            if char not in sub_matrix:
+                raise ValueError(f"Character '{char}' in sequence {seq_id} is not in the substitution matrix.")
+
+    # 6. Everything is correct
+    return ids, sequences
+
+#-------------------------------------------- WIRTE MSA -------------------------------------------
 
 def write_msa(path: str, ids: list[str], msa: list[str], score: int, seed: int) -> None:
-    """Write the alignment to a text file (aligned FASTA), with score and seed in the header."""
-    
-#-------------------------------------------- PRINT MSA -------------------------------------------
+    """
+    Write an alignment to a text file in aligned FASTA format.
+
+    Each header keeps the original id and adds the score of the MSA and the
+    seed of the run, so the result can be reproduced. Rows are split into
+    lines of 60 characters, as is usual in FASTA files. The file can be read
+    again with read_fasta.
+
+    Parameters
+    - path : str. Output file (overwritten if it exists).
+    - ids : list[str]. Sequence identifiers, in the same order as msa.
+    - msa : list[str]. Alignment to write.
+    - score : int. Sum-of-pairs score of the alignment.
+    - seed : int. Seed used in the run.
+
+    Raises ValueError: if ids and msa have different lengths.
+
+    Example
+      write_msa("best.fasta", ["s1", "s2"], ["ACGT", "A-GT"], 3, 42) writes:
+        >s1 score=3 seed=42
+        ACGT
+        >s2 score=3 seed=42
+        A-GT
+    """
+    # 1. One id per row
+    if len(ids) != len(msa):
+        raise ValueError("ids and msa must have the same length.")
+
+    # 2. "w" creates the file or overwrites it; `with` closes it at the end
+    with open(path, "w") as f:
+        for seq_id, row in zip(ids, msa):
+            # Header: original id + run information
+            f.write(f">{seq_id} score={score} seed={seed}\n")
+
+            # Sequence in lines of 60 characters
+            for start in range(0, len(row), 60):
+                f.write(row[start:start + 60] + "\n")
+
+
+#-------------------------------------------- ASK_VALUE -------------------------------------------
+
+def ask_value(prompt: str, default, cast, condition=None, error: str = "Invalid value."):
+    """
+    Ask the user for one value until a valid one is given.
+
+    Pressing Enter returns the default value. Otherwise the answer is converted
+    with `cast` (e.g. int or float) and checked with `condition`.
+
+    AI Function: this function was develop with help of AI, in this case to ensure 
+    the user introduces the proper values in the terminal console to run the GA
+
+    Parameters
+    - prompt : str. Text shown to the user (the default is added in brackets).
+    - default : value returned if the user just presses Enter.
+    - cast : function used to convert the answer (int, float, str).
+    - condition : function that returns True if the value is valid (optional).
+    - error : str. Message shown when the value is not valid.
+
+    Returns: the converted, valid value (or the default).
+
+    Example
+      ask_value("Population size", 100, int, lambda v: v >= 2, "Must be an integer >= 2.")
+      Population size [100]: abc  -> "Must be an integer >= 2." (asks again)
+      Population size [100]: 1    -> "Must be an integer >= 2." (asks again)
+      Population size [100]:      -> returns 100
+    """
+    while True:
+        answer = input(f"{prompt} [{default}]: ").strip()
+
+        # Enter: keep the default value
+        if answer == "":
+            return default
+
+        # Convert the answer (int("abc") raises ValueError)
+        try:
+            value = cast(answer)
+        except ValueError:
+            print(error)
+            continue
+
+        # Check the extra condition, if there is one
+        if condition is None or condition(value):
+            return value
+        print(error)
+
+#-------------------------------------------- ASK_PARAMETERS -------------------------------------------
 
 def ask_parameters() -> dict:
-    """Ask the user for the parameters. Pressing Enter keeps the default value."""
-    # 1. FASTA path (required): ask in a loop until load_sequences raises no error
-    # 2. Matrix: "Matrix [blosum62_withx.mat]: "; read it with read_sub_matrix
-    #    (read the matrix before step 1's check, since load_sequences needs it)
-    # 3. Seed: "Seed [42]: "; convert with int(), ask again on ValueError
-    # 4. Same for gap, pop_size, max_offset, elite_fraction, p_crossover,
-    #    max_generations, patience and output file
-    # 5. Return a dict with all parameters (including ids and sequences)
+    """
+    Ask the user for all the parameters of the genetic algorithm.
+
+    Pressing Enter keeps the default value shown in brackets. Invalid values
+    are asked again, so the returned parameters are always valid.
+
+    AI Function: this function was develop with help of AI, in this case to ensure 
+    the user introduces all the necessary values to run the GA.
+
+    Returns: dict with keys ids, sequences, sub_matrix, seed, gap, pop_size,
+             max_offset, elite_fraction, p_crossover, max_generations,
+             patience and output.
+    """
+    # 1. Substitution matrix first, because load_sequences needs it
+    #    to check that every residue can be scored
+    while True:
+        matrix_path = input("Matrix file [blosum62_withx.mat]: ").strip() or "blosum62_withx.mat"
+        try:
+            sub_matrix = read_sub_matrix(matrix_path)
+            break
+        except (OSError, ValueError, IndexError) as e:
+            print(f"Could not read the matrix: {e}")
+
+    # 2. FASTA file (no default): ask until load_sequences raises no error
+    while True:
+        fasta_path = input("FASTA file: ").strip()
+        try:
+            ids, sequences = load_sequences(fasta_path, sub_matrix)
+            break
+        except (OSError, ValueError) as e:      # OSError includes FileNotFoundError
+            print(e)
+
+    # 3. Numerical parameters (Enter keeps the default)
+    seed = ask_value("Seed", 42, int, error="The seed must be an integer.")
+    gap = ask_value("Gap penalty", -8, int, lambda v: v <= 0,
+                    "The gap penalty must be an integer <= 0.")
+    pop_size = ask_value("Population size", 100, int, lambda v: v >= 2,
+                         "Must be an integer >= 2.")
+    max_offset = ask_value("Maximum initial offset", 10, int, lambda v: v >= 0,
+                           "Must be an integer >= 0.")
+    elite_fraction = ask_value("Elite fraction", 0.5, float, lambda v: 0 <= v < 1,
+                               "Must be a number in [0, 1).")
+    p_crossover = ask_value("Crossover probability", 0.5, float, lambda v: 0 <= v <= 1,
+                            "Must be a number in [0, 1].")
+    max_generations = ask_value("Maximum generations", 500, int, lambda v: v >= 1,
+                                "Must be an integer >= 1.")
+    patience = ask_value("Patience (generations without improvement)", 50, int,
+                         lambda v: v >= 1, "Must be an integer >= 1.")
+
+    # 4. Output file
+    output = input("Output file [best_msa.fasta]: ").strip() or "best_msa.fasta"
+
+    # 5. Everything in one dictionary
+    return {
+        "ids": ids,
+        "sequences": sequences,
+        "sub_matrix": sub_matrix,
+        "seed": seed,
+        "gap": gap,
+        "pop_size": pop_size,
+        "max_offset": max_offset,
+        "elite_fraction": elite_fraction,
+        "p_crossover": p_crossover,
+        "max_generations": max_generations,
+        "patience": patience,
+        "output": output,
+    }
 
 #-------------------------------------------- GAP VERIFICATION IN MSA COLUMNS -------------------------------------------
 
