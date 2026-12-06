@@ -38,10 +38,10 @@ def find_gap_blocks(sequence: str) -> list[tuple[int, int]]:
     start: int = None
 
     for i in range(len(sequence)):
-        if sequence[i] == GAP and start == None:
+        if sequence[i] == GAP and start is None:
             start = i
 
-        elif sequence[i] != GAP and start != None:
+        elif sequence[i] != GAP and start is not None:
             gap_blocks.append((start, i))
             start = None
 
@@ -80,7 +80,7 @@ def insert_gap_block(msa: list[str], rng: r.Random) -> list[str]:
 
     #Step4: Number of GAPS to add randomly in each iteration of the function, 
     #       between 1-10, not too large
-    k: int = rng.randint(1,10) 
+    k: int = rng.randint(1,utils.MAX_INSERT_SIZE) 
 
     #Step5: Add the GAPS in the sequences
     gaps = GAP*k
@@ -98,9 +98,12 @@ def insert_gap_block(msa: list[str], rng: r.Random) -> list[str]:
 def delete_gap_block(msa: list[str], rng: r.Random) -> list[str]:
     """
     Delete a random gap block from a sequence*. 
-    
-    *To keep the alignment length intact we have to append at the end of the
-    modified sequence a gap block with the same lenght as the one removed
+
+    *To keep the alignment length intact, a gap block with the same length
+    as the removed one is appended at the end of the modified sequence.
+    Blocks that already end at the last column are ignored (deleting them
+    would give the same sequence), so only rows with at least one
+    non-final gap block can be chosen.
 
     Parameters
     - msa : list[str]. Alignment to mutate (must not be modified).
@@ -113,53 +116,29 @@ def delete_gap_block(msa: list[str], rng: r.Random) -> list[str]:
       AC--GT  →  ACGT--
 
     """
-
-    #step 1: Choose a sequence that has gaps (use `find_gap_blocks`).
-    # - lis(msa)- Create a shallow copy of msa in memory to avoid mutating the original alignment argument
-    #   I used AI for this list (I didn't know it was required).
     copy: list[str] = list(msa)
+
+    # Step 1: keep, for each row, only the gap blocks that are not at the end
+    candidates: list[tuple[int, list[tuple[int, int]]]] = []
     
-    #Empty list to store indices of sequences with gaps
-    seqs_with_gaps: list[int] = []   
-
     for i in range(len(copy)):
-        if find_gap_blocks(copy[i]) != []:
-            seqs_with_gaps.append(i)
+        blocks = [b for b in find_gap_blocks(copy[i]) if b[1] != len(copy[i])]
+        if blocks:
+            candidates.append((i, blocks))
 
-    # Only return unchanged copy if NO sequence in the MSA has gaps        
-    if seqs_with_gaps ==[]: 
-        return copy 
-
-    #step 2: Choose a random sequence index from the ones that have gaps
-    position: int = rng.choice(seqs_with_gaps)
-
-    #step 3: Remove one of its gap blocks.
-    #  - Selects a pair of coordinates from the blocks list and stores the first number in start and the second in end.
-    blocks: list[tuple[int, int]] = find_gap_blocks(copy[position])
-
-    # Delete the gap block position that is at the end of the 
-    # sequence, this way we avoid having to the operation: ATG-- ==> ATG ==> ATG-- 
-    block_removal: tuple[int, int] = ()
-    for block in blocks:
-        if (block[1] == len(copy[position])):
-            block_removal = block
-    # If we have a gap at the end of the sequence, we have to remove that gap position
-    # of the list 
-    if (block_removal != ()):
-        blocks.remove(block_removal)
-    # If the block was the only one fin_gaps_blocks detected, we have to return copy
-    if (len(blocks) == 0):
+    # Step 2: no deletable block in the whole MSA -> unchanged copy
+    if not candidates:
         return copy
     
+    # Step 3: choose a row and one of its deletable blocks
+    position, blocks = rng.choice(candidates)
     start, end = rng.choice(blocks)
 
-    block_size: int = end - start
+    # Step 4: remove the block and restore the length with gaps at the end
     seq: str = copy[position]
+    copy[position] = seq[:start] + seq[end:] + GAP * (end - start)
 
-    #step 4: Restore the length: add gaps at the end of that sequence
-    copy[position] = seq[:start] + seq[end:] + (GAP * block_size)
-
-    #step 5: Finish with `clean_alignment`
+    # Step 5: remove gap-only columns
     return clean_alignment(copy) 
 
 
@@ -181,7 +160,6 @@ def move_gap_block(msa: list[str], rng: r.Random) -> list[str]:
       right:  AC--GT  →  ACG--T
 
     """
-
     copy: list[str] = list(msa)
     block_with_gaps: list[int] = []
 
@@ -263,30 +241,84 @@ def move_gap_block(msa: list[str], rng: r.Random) -> list[str]:
     copy[i] = new_seq
 
     return clean_alignment(copy)
-        
+
+#---------------- Mutation 15:  Delete gap blocks from multiple sequences at the same position -------------------
+
+def delete_multi_gap_blocks(msa: list[str], rng: r.Random) -> list[str]:
+    """
+    Delete gap blocks from multiple sequences at the same position.
+
+    A random column that contains a gap in at least one row is chosen
+    (gap blocks at the end of a row are ignored). In every row that has
+    a gap in that column, the whole gap block covering it is removed and
+    the same number of gaps is appended at the end of that row, so all
+    rows keep the same length. Rows without a gap in that column are not
+    changed. Gap-only columns are then removed.
+
+    Parameters
+    - msa : list[str]. Alignment to mutate (must not be modified).
+    - rng : random.Random. Random number generator.
+
+    Returns: list[str]. New, valid MSA (unchanged copy if no row has
+             a non-final gap block).
+
+    Example (column 2 chosen)
+      AC--GT-  →  ACGT---   block (2, 4) removed
+      A--CGT-  →  ACGT---   block (1, 3) removed
+      ACCGTTA  →  ACCGTTA   no gap in column 2
+    """
+    copy: list[str] = list(msa)
+    length = len(copy[0]) #Length of the sequences
+
+    cols = set() #They have to be unique in this case
+
+    #1. Search for the columns gap blocks
+    for row in copy:
+        for (start, end) in find_gap_blocks(row):
+            if (end != length):
+                cols.update(range(start,end)) #Consider we are going from start to end-1
+
+    if (len(cols) == 0):
+        return copy
+
+    #2. Select randomly a gap block position where to do the mutation
+    choice = rng.choice(sorted(cols))
+
+    # 3. Search for the sequences with the same gap block and exchange it
+    for i in range(len(copy)):
+        for (start, end) in find_gap_blocks(copy[i]):
+            if (start <= choice < end) and end != length:
+                copy[i] = copy[i][:start]+copy[i][end:]+GAP*(end-start)
+                break
+    
+    return clean_alignment(copy)
+    
+
 #----------------------- MUTATE FUNCTION --------------------------
 
 def mutate(msa: list[str], rng: r.Random):
     """
-    Apply one mutation operator chosen at random. 
+    Apply one mutation operator chosen at random.
 
     Parameters
-    - msa : list[str]. Alignment to mutate.
+    - msa : list[str]. Alignment to mutate (not modified).
     - rng : random.Random. Random number generator.
 
-    Returns: 
-    - list[str]. New, valid MSA.
-    - i: integer. Identifer key of the mutation
+    Returns: tuple[list[str], int].
+    - new_msa: new, valid MSA.
+    - i: key of the mutation used in utils.MUTATION (0 INSERT, 1 DELETE, 2 MOVE, ...).
     """
     #We choose randomly the mutation we apply
     # We can reuse the rng object
-    i: int = rng.randint(0,2)
-    if (i ==0):
+    i: int = rng.randint(0,3)
+    if (i == 0):
         return insert_gap_block(msa, rng), i
-    elif (i ==1):
+    elif (i == 1):
         return delete_gap_block(msa, rng), i
-    else:
+    elif (i == 2):
         return move_gap_block(msa, rng), i
+    else:
+        return delete_multi_gap_blocks(msa,rng), i
 
 
 
@@ -316,10 +348,23 @@ if __name__ == "__main__":
     print_msa(resultado)
     print("¿Valid?", is_valid_msa(resultado, originales))
 
+    print("\ndelete_gap_block (row 0 has only a final gap):")
+    msa2 = ["ACGT--", "AC-GTT"]
+    for s in range(5):
+        res = delete_gap_block(msa2, r.Random(s))
+        print(res, is_valid_msa(res, ["ACGT", "ACGTT"]))
+    # expected every time: ['ACGT-', 'ACGTT'] True
+
     print("\nmove_gap_block:")
     resultado = move_gap_block(msa, rng)
     print_msa(resultado)
     print("¿Valid?", is_valid_msa(resultado, originales))
+
+    print(delete_multi_gap_blocks(["AC-GT", "AC-GT", "ACCGT"], rng))
+    # expected: ['ACGT-', 'ACGT-', 'ACCGT']
+
+    print(delete_multi_gap_blocks(["ACGT", "ACGT"], rng))   # ['ACGT', 'ACGT']
+    print(delete_multi_gap_blocks(["ACG-", "AC--"], rng))   # ['ACG-', 'AC--']
 
     print("\nmutate:")
     resultado, i = mutate(msa, rng)

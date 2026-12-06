@@ -23,8 +23,9 @@ def pair_score(char1: str, char2: str, sub_matrix: dict[str, dict[str, int]], ga
     - sub_matrix : dict[str, dict[str, int]]. Substitution matrix.
     - gap : int. Gap penalty (negative value).
 
-    Returns: int. 0 if both are gaps or  both char are unknow ("X"), `gap` if only 
-        one is a gap, otherwise the score from `sub_matrix`.
+    Returns: int. 0 if both are gaps, `gap` if only one is a gap,
+        otherwise the score from `sub_matrix` (including X, which is in
+        blosum62_withx.mat).
     """
 
     if char1 == GAP and char2 == GAP:
@@ -102,7 +103,7 @@ if __name__ == "__main__":
     msa = ["ACGT", "A-GT", "AC-T"] #4
 
     
-    # Tests for unknown amino acid X. The X value is added in this custom matrices
+    # Tests for unknown amino acid X (in this custom matrix X is just another letter)
     print(pair_score("X", "A", utils.make_sub_matrix(2, -2, "ACGTX"), -3))  # 0
     print(pair_score("X", "X", utils.make_sub_matrix(2, -2, "ACGTX"), -3))  # 0
     print(pair_score("X", "-", utils.make_sub_matrix(2, -2, "ACGTX"), -3))  # -3

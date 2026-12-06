@@ -8,13 +8,14 @@ detection, cleaning and validation) used by the other modules.
 
 #-------------------------------------------- IMPORTS -------------------------------------------
 #Install biopython for the project (pip install biopython)
-import Bio
+#import Bio
 from Bio import SeqIO
 import os
 #-------------------------------------------- CONSTANTS -------------------------------------------
 
 GAP = "-"
-MUTATION = {0:"INSERT", 1:"DELETE", 2:"MOVE"}
+MUTATION = {0:"INSERT", 1:"DELETE", 2:"MOVE", 3: "MULTI_DELETE"}
+MAX_INSERT_SIZE = 10
 
 #-------------------------------------------- SUBMATRIX FUNCTIONS -------------------------------------------
 
@@ -52,7 +53,7 @@ def read_sub_matrix(path: str) -> dict:
 
 def read_fasta(filename): 
     """
-    Reading the FASTA file. and return its sequences (identifiers are discarded).
+    Read a FASTA file and return its identifiers and sequences.
 
     Sequences are converted to uppercase so that they match the keys of
     the substitution matrix. The file may have any extension (.fa,
@@ -61,7 +62,9 @@ def read_fasta(filename):
     Parameters
     - filename: str. Path to the FASTA file.
 
-    Returns: list[str]. Unaligned sequences, in the same order as in the file.
+    Returns: tuple[list[str], list[str]].
+    - ids: sequence identifiers, in the same order as in the file.
+    - sequences: unaligned sequences, in the same order as in the file.
 
     Raises ValueError: if the file contains no sequences.
     """
@@ -145,7 +148,7 @@ def load_sequences(path: str, sub_matrix: dict) -> tuple[list[str], list[str]]:
     # 6. Everything is correct
     return ids, sequences
 
-#-------------------------------------------- WIRTE MSA -------------------------------------------
+#-------------------------------------------- WRITE MSA -------------------------------------------
 
 def write_msa(path: str, ids: list[str], msa: list[str], score: int, seed: int) -> None:
     """

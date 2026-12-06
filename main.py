@@ -7,9 +7,9 @@ algorithm (based on SAGA, Notredame & Higgins, 1996):
     - Population_initialization_1.py  : random MSAs and initial population
     - Scoring_2.py                    : sum-of-pairs score
     - Crossover_3.py                  : one-point crossover operator
-    - Mutations_4.py                  : mutation operators
-    - Selection_5.py                  : selection based on fitness (Elitism and Stochastic remainder selection)
-    - Termination_6.py                : update of the "best" MSA population and stop criteria (generations without improvements or maximum iteration).
+    - Mutations_4.py                  : mutation operators (INSERTION, DELETION, MOVE,...)
+    - Selection_5.py                  : selection based on fitness (Elitism and Stochastic remainder selection of MSAs)
+    - Termination_6.py                : update of the "best" MSAs population and stop criteria (generations without improvements or maximum iteration).
 
 + Each module has its own tests in its `if __name__ == "__main__":` block.
 + An MSA is represented as a list of strings, one per sequence, where
@@ -30,14 +30,13 @@ import Termination_6 as tr
 import utils
 import time
 
-
 def make_child(parents: list[list[str]], sub_matrix: dict, gap: int, p_crossover: float, rng: r.Random) -> tuple[list[str], int, str]:
     """
-    Create one child MSA with a single operator (crossover or mutation).
+    Create one child from MSA with a single operator (crossover or mutation).
 
     With probability p_crossover (and if there are at least 2 parents), two
-    different positions of `parents` are drawn and combined with crossover,
-    which already returns the score of the best offspring. Otherwise one
+    different MSA `parents` are drawn and combined with crossover,
+    which already returns the score of the best MSA offspring. Otherwise one
     parent is drawn, mutated with mutate (insert, delete or move a gap block,
     chosen at random) and the child is scored with sum_of_pairs.
 
@@ -105,21 +104,25 @@ def next_generation(population: list[list[str]], scores: list[int], sub_matrix: 
       -> new population of 100 MSAs: [elite_1 ... elite_50, child_1 ... child_50]
     """
 
-    # 1. Obtain the elite individuals from the current population
+    # 1. Obtain the elite MSAs from the current population
     elite, elite_score = sl.select_elite(population, scores, elite_fraction)
-    # 2. Calculate the number of children we will need to fill the new population 
+    # 2. Calculate the number of children MSAs we will need to fill the new population 
     n_children = len(population) - len(elite) #n_children = n_parents
 
-    # 3. Calculate the fitness of the current population and obatin the parent sequence
+    # 3. Calculate the fitness of the current population and obatin the parent MSA
     fitness = sl.scores_to_fitness(scores)
     parents = sl.stochastic_remainder_selection(population, fitness, n_children, rng)
 
-    children: list[str] = []
+    children: list[list[str]] = []
     children_scores: list[int] = []
 
-    counts = {"CROSSOVER": 0, "INSERT": 0, "DELETE": 0, "MOVE": 0}
+    #Count the contribution of each mechanism (CROSSOVER, INSERTION, DELETION, MOVE)
+    counts = {"CROSSOVER": 0}
 
-    # 4. Create the children sequences with Crossover or Mutation, also obtain their scores
+    for name in utils.MUTATION.values():
+        counts[name] = 0
+
+    # 4. Create the children MSAs with Crossover or Mutation, also obtain their scores
     for _ in range(n_children):
         child, score, op = make_child(parents, sub_matrix, gap, p_crossover, rng)
         children.append(child)
@@ -160,6 +163,20 @@ def run_ga(sequences: list[str], sub_matrix: dict, gap: int, pop_size: int, max_
     - initial_best_score: best score of the initial population.
     - reason: why the algorithm stopped.
     """
+    # 0. Check the parameters (run_ga can be called without ask_parameters in the test.py)
+    if pop_size < 2:
+        raise ValueError("pop_size must be >= 2.")
+    if max_generations < 1:
+        raise ValueError("max_generations must be >= 1.")
+    if patience < 1:
+        raise ValueError("patience must be >= 1.")
+    if max_offset < 0:
+        raise ValueError("max_offset must be >= 0.")
+    if not 0 <= p_crossover <= 1:
+        raise ValueError("p_crossover must be in [0, 1].")
+    if gap > 0:
+        raise ValueError("gap must be <= 0.")
+
     # 1. A single random generator for the whole run (reproducibility)
     rng = r.Random(seed)
 
@@ -186,7 +203,7 @@ def run_ga(sequences: list[str], sub_matrix: dict, gap: int, pop_size: int, max_
     stop = False
     reason = ""
     while not stop:
-        # 4.1 New population: elite + children
+        # 4.1 New population of MSAs: elite + children
         population, scores, counts = next_generation(population, scores, sub_matrix, gap,
                                                      elite_fraction, p_crossover, rng)
         generation += 1
@@ -202,7 +219,7 @@ def run_ga(sequences: list[str], sub_matrix: dict, gap: int, pop_size: int, max_
                         "mean": mean_score, "counts": counts})
 
         if verbose and generation % 10 == 0:
-            print(f"Generation {generation}: best = {best_score}, mean = {mean_score:.1f}")
+            print(f"Generation run {generation}: Best score of the MSAs = {best_score}, Mean score of the MSAs population = {mean_score:.1f}")
 
         # 4.4 Stopping criteria
         stop, reason = tr.should_stop(generation, max_generations, gens_without_improvement, patience)
@@ -266,9 +283,6 @@ def main() -> None:
     # Optional: show the alignment in the console
     utils.print_msa(best_msa)
 
-
-
-### TESTS (only run when the file is executed directly)
 
 if __name__ == "__main__":
     main()

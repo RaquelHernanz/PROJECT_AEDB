@@ -14,24 +14,24 @@ from utils import GAP
 
 def random_msa(sequences: list[str], max_offset: int, rng: r.Random) -> list[str]:
   """
-  Create the initial population of MSAs (Multiple Sequence Alignments).
-
-  A random number of gaps (between 0 and `max_offset`) is added at the
-  beginning of each sequence, the sequences are padded with gaps at the
-  end to the same length, and gap-only columns are removed.
-
-  Parameters:
-  - sequences: list[str]. Unaligned sequences (no gaps).
-  - max_offset: int. Maximum number of leading gaps per sequence.
-  - rng: random.Random. Random number generator (seeded, for reproducibility).
-
-  Returns: a list[str] of random MSAs from the sequences present in the FASTA file. 
-  - Invalid sequences do not occur (eg. columns containing only gaps).
-
-  Raises ValueError: if `max_offset` is negative.
-
-  Example 
-  with offsets of 1, 0, 2:
+   Create one random MSA from the unaligned sequences.
+   
+   A random number of gaps (between 0 and `max_offset`) is added at the
+   beginning of each sequence, the sequences are padded with gaps at the
+   end to the same length, and gap-only columns are removed.
+   
+   Parameters:
+   - sequences: list[str]. Unaligned sequences (no gaps).
+   - max_offset: int. Maximum number of leading gaps per sequence.
+   - rng: random.Random. Seeded random generator, shared by all the MSAs.
+   
+   Returns: Returns: list[str]. One random, valid MSA (no gap-only columns).
+   - Invalid sequences do not occur (eg. columns containing only gaps).
+   
+   Raises ValueError: if `max_offset` is negative.
+   
+   Example 
+   with offsets of 1, 0, 2:
       ACGTAC   ->  -ACGTAC--
       AGTC     ->  AGTC-----
       ACCGTTA  ->  --ACCGTTA
@@ -72,7 +72,8 @@ def random_msa(sequences: list[str], max_offset: int, rng: r.Random) -> list[str
 
 def initialize_population(sequences: list[str], population_size: int, max_offset: int, rng: r.Random) -> list[list[str]]:
     """
-    Generate an initial population of random MSAs. 
+    Generate an initial population of random MSAs (len(sequences) x `population_size`). 
+    Each individual in the population would be an individual Multiple Sequence Alignment of N sequences.
 
      A single rng (random.Random() generator) is shared by all calls to
     `random_msa`, so the same seed always gives the same population.
@@ -83,9 +84,9 @@ def initialize_population(sequences: list[str], population_size: int, max_offset
     - max_offset: int. Maximum number of leading gaps per sequence.
     - seed: int. Seed for the random generator.
 
-    Return: list[list[str]]. Population (list of MSAs)."""
+    Return: list[list[str]]. Population (list of MSAs).
 
-  
+    """
     #1. Create the population 
     population = []
 

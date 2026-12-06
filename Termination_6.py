@@ -2,7 +2,7 @@
 Stopping criteria of the genetic MSA algorithm.
 
 The Geneteic Algorithm stops when either:
-    1. the maximum number of generations is reached, or
+    1. the maximum number of generations is reached, or...
     2. the best score has not improved for consecutive generations (the `patience` variable).
     
 """

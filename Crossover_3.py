@@ -360,6 +360,8 @@ def generate_offspring(parent1: list[str], parent2: list[str], split_column: int
 
 def crossover(parent1: list[str], parent2: list[str], sub_matrix: dict[str, dict[str, int]], gap: int, rng: random.Random):
     """
+    One-point crossover of two parent MSAs; return the best offspring and its score.
+
     The split column is chosen at random between 1 and len(parent1[0]) - 1
     (the ends are avoided because they would just copy the parents).
 
@@ -373,15 +375,16 @@ def crossover(parent1: list[str], parent2: list[str], sub_matrix: dict[str, dict
     - parent2: list[str]. Second parent MSA, with the same ungapped sequences as `parent1`.
     - sub_matrix: dict[str, dict[str, int]]. Substitution matrix used for scoring.
     - gap: int. Gap penalty (negative value).
+    - rng: random.Random. Seeded random generator (chooses the split column).
 
-    Returns: 
-    - list[str]. The offspring with the highest sum-of-pairs score
-             (offspring1 if there is a tie). It is always a valid MSA.
-    - scorei. The score of the offspring 
+    Returns: tuple[list[str], int].
+    - offspring: the offspring with the highest sum-of-pairs score
+      (offspring1 if there is a tie). It is always a valid MSA.
+    - score: its sum-of-pairs score.
 
     Raises ValueError: same cases as `generate_offspring`.
-
     """
+    
     # 1. Choose a random split column (avoiding the ends 0 and max length)
     msa_length = len(parent1[0])
     if msa_length > 1:

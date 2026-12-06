@@ -4,11 +4,11 @@ Selection of the next generation for the genetic MSA algorithm.
 Selection decides which MSAs survive and which ones become parents of the
 next generation. As in SAGA (Notredame & Higgins, 1996), each generation is
 built in two parts:
-    1. Elitism: a fraction with the best MSA is copied unchanged (SAGA keeps the best half)
-    for our new population, so the best MSA is never lost. These are elite individuals
-    2. Stochastic remainder selection: for the rest of the new population, we select parent individuals 
+    1. Elitism: a fraction with the best MSA score is copied unchanged (SAGA keeps the best half)
+    for our new population, so the best MSA is never lost. These are elite individuals or MSA.
+    2. Stochastic remainder selection: for the rest of the new population, we select parent MSA
     from the old population and later they undergo crossover/mutations. These parent individuals are chosen with a 
-    probability proportional to their fitness, and could be from the elite popupulation or not. 
+    probability proportional to their fitness, and could be from the elite population or not. 
 
 NOTE: Scores and fitness are two different things:
     - score: sum-of-pairs value of an MSA. Higher is better, and it can be negative.
@@ -65,7 +65,7 @@ def evaluate_population(population: list[list[str]], sub_matrix: dict, gap: int)
 
 def scores_to_fitness(scores: list[int]) -> list[float]:
     """
-    Turn scores (which may be negative) into strictly positive fitness values.
+    Turn scores (which may be negative) into strictly positive fitness values for the MSAs.
 
     Each score is shifted so that the worst one becomes a small positive value:
         fitness_i = score_i - min_score + offset
@@ -116,7 +116,7 @@ def scores_to_fitness(scores: list[int]) -> list[float]:
 
 def select_elite(population: list[list[str]], scores: list[int], elite_fraction: float) -> tuple[list[list[str]], list[int]]:
     """
-    Return the best MSA sequences and their scores unchanged (with (ceil(N * elite_fraction)).
+    Return the best MSAs and their scores unchanged (with (ceil(N * elite_fraction)).
 
     The elite is copied as it is to the next generation (elitism), so the
     best MSA found is never lost. SAGA keeps the best half (elite_fraction = 0.5).
@@ -131,8 +131,9 @@ def select_elite(population: list[list[str]], scores: list[int], elite_fraction:
     - elite_population: copies of the best MSAs, from best to worst.
     - elite_scores: their scores, in the same order.
 
-    Raises ValueError: if population and scores have different lengths or
-    elite_fraction is not between 0 and 1.
+    Raises ValueError: if population and scores have different lengths,
+    elite_fraction is not in [0, 1), or ceil(N * elite_fraction) >= N
+    (no place left for children).
 
     Example (N = 4, elite_fraction = 0.5 -> ceil(2.0) = 2 MSAs)
     We have population of 4 sequences and we will keep the best two MSA sequences (0.5 the elitism fraction)
@@ -142,19 +143,22 @@ def select_elite(population: list[list[str]], scores: list[int], elite_fraction:
     
     """
     
-    #1. Check if everything is correct.
+    # 1. Check if everything is correct.
     if len(population) != len(scores):
         raise ValueError("Population and scores must have the same length.")
 
 
-    ## 2. Check if elite_fraction is between 0 and 1., because because elite_fraction represents a fraction of the population, 
-    #     that is, the percentage of individuals we want to preserve through elitism.
+    # 2. Check if elite_fraction is between 0 and 1., because elite_fraction represents a fraction of the population, 
+    #     (the percentage of individuals we want to preserve through elitism).
     if not 0 <= elite_fraction < 1:
         raise ValueError("elite_fraction must be between 0 and 1.")
 
-    # 3. Calculate the number of individuals to preserve.
+    # 3. Calculate the number of elite MSAs to preserve.
     n_elite = math.ceil(len(population) * elite_fraction)
 
+    if n_elite >= len(population):
+        raise ValueError(f"elite_fraction = {elite_fraction} keeps the whole "
+                         f"population (N = {len(population)}); use a smaller value.")
  
     # 4. Positions of the MSAs sorted by score, from highest to lowest (AI-assisted).
     #    - range(len(population)): positions 0 .. N-1 (e.g. [0, 1, 2, 3] for N = 4)
@@ -167,7 +171,7 @@ def select_elite(population: list[list[str]], scores: list[int], elite_fraction:
     elite_population = []
     elite_scores = []
 
-    # 5. Select the best individuals and their corresponding scores.
+    # 5. Select and store the best individuals and their corresponding scores.
     # From AI - How to make a copy of the list of strings (msa.copy()) avoid modifying the original population).
     for i in sorted_indexes[:n_elite]:
         elite_population.append(population[i].copy()) #Add the elite individuals
@@ -176,13 +180,12 @@ def select_elite(population: list[list[str]], scores: list[int], elite_fraction:
     return elite_population, elite_scores
 
 
-
 ###################### STOCHASTIC REMAINDER SELECTION ################################
 
 def stochastic_remainder_selection(population: list[list[str]], fitness: list[float], n_parents: int, rng: r.Random) -> list[list[str]]:
     """
-    Select n_parents parents with stochastic remainder selection. The idea
-    is to select several parent sequences that later undergo
+    Select n_parents MSA parents with stochastic remainder selection. The idea
+    is to select several parent individuals (MSAs) that later undergo
     mutations or crossover processes. This parents can come from the elite or non-elite population.
 
     Each MSA has an expected number of copies proportional to its fitness:
@@ -238,14 +241,14 @@ def stochastic_remainder_selection(population: list[list[str]], fitness: list[fl
         raise ValueError("Total fitness must be strictly positive.")
     
     
-    # 6.Expected copies for each individual: e_i = fitness_i / sum(fitness) * n_parents 
+    # 5.Expected copies for each individual: e_i = fitness_i / sum(fitness) * n_parents 
     expected_copies = [(f / total_fitness) * n_parents for f in fitness]
 
     parents = []
     remainders = []
 
 
-    # 7. Add floor(e_i) copies of each individual: 
+    # 6. Add floor(e_i) copies of each individual: 
     #    - e_i is a variable that stores the expected number of copies.
 
     for i, e_i in enumerate(expected_copies):
@@ -259,11 +262,11 @@ def stochastic_remainder_selection(population: list[list[str]], fitness: list[fl
         remainders.append(remainder)
 
 
-    # 8. Calculate how many parent positions are still available.
+    # 7. Calculate how many parent positions are still available.
     remaining_slots = n_parents - len(parents)
 
 
-    # 9. Select the remaining parents using stochastic selection.
+    # 8. Select the remaining parents using stochastic selection.
     if remaining_slots > 0:
         selected = rng.choices(population, weights=remainders, k=remaining_slots)
 
@@ -286,7 +289,7 @@ if __name__ == "__main__":
         ["---A", "CGT-"]   # Highly negative score
     ]
     
-    # 1. est evaluation
+    # 1. Test evaluation
     scores = evaluate_population(pop, dna_matrix, gap=-3)
     print("Scores:", scores)
     
