@@ -220,7 +220,7 @@ def main() -> None:
         print(f"  {op:<10} {n:>7}  ({100 * n / n_total:.1f} %)")
 
     # ---------------------------------------------------------------------
-    # EXPERIMENT 4: evolution of one run
+    # EXPERIMENT 4: evolution of one run (Population evolution)
     # Best and mean score per generation for the seed chosen by the user.
     # Shows when the GA converges and whether the population loses
     # diversity (mean very close to best).
