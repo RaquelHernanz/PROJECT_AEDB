@@ -204,7 +204,8 @@ def main() -> None:
     rows = [("random search", random_best),
             (f"GA (p = {p_default})", [x["best"] for x in ga]),
             ("only crossover", [x["best"] for x in only_cx]),
-            ("only mutation", [x["best"] for x in only_mut])]
+            ("only mutation", [x["best"] for x in only_mut]),
+            ("generations", [x["generations"] for x in ga])]
     for label, values in rows:
         print(f"{label:<18}: {summarize(values)}")
 
