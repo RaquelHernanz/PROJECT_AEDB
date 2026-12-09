@@ -145,9 +145,11 @@ def plot_history(history: list[dict], filename: str) -> None:
     plt.ylabel("Sum-of-pairs score")
     plt.legend()
     plt.tight_layout()
-    plt.savefig(filename, dpi=150)
+        # The figure is saved in the OUTPUT folder (created if it does not exist)
+    path = utils.output_path(filename)
+    plt.savefig(path, dpi=150)
     plt.close()
-    print(f"Figure saved in {filename}")
+    print(f"Figure saved in {path}")
 
 
 def main() -> None:

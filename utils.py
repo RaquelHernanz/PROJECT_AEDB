@@ -17,6 +17,57 @@ GAP = "-"
 MUTATION = {0:"INSERT", 1:"DELETE", 2:"MOVE", 3: "MULTI_DELETE"}
 MAX_INSERT_SIZE = 10
 
+# Folders for the input files (matrix, FASTA) and the output files (best MSA).
+# They are relative to the folder of this script, not to the folder from which
+# the program is run, so `python main.py` works from any directory.
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+INPUT_DIR = os.path.join(BASE_DIR, "INPUT")
+OUTPUT_DIR = os.path.join(BASE_DIR, "OUTPUT")
+
+#-------------------------------------------- INPUT/OUTPUT FILE FUNCTIONS -------------------------------------------
+
+def input_path(filename: str) -> str:
+    """
+    Return the path of an input file inside the INPUT folder.
+
+    An absolute path is returned unchanged, so a file outside INPUT can
+    still be used.
+
+    Parameters
+    - filename : str. File name (e.g. "cytochromes.fa") or absolute path.
+
+    Returns: str. Path to the file.
+
+    Example
+      input_path("blosum62_withx.mat") -> ".../project/INPUT/blosum62_withx.mat"
+      input_path("/home/me/seqs.fa")   -> "/home/me/seqs.fa"
+    """
+    if os.path.isabs(filename):
+        return filename
+    return os.path.join(INPUT_DIR, filename)
+
+
+def output_path(filename: str) -> str:
+    """
+    Return the path of an output file inside the OUTPUT folder.
+
+    The OUTPUT folder is created if it does not exist. An absolute path is
+    returned unchanged.
+
+    Parameters
+    - filename : str. File name (e.g. "best_msa.fasta") or absolute path.
+
+    Returns: str. Path to the file.
+
+    Example
+      output_path("best_msa.fasta") -> ".../project/OUTPUT/best_msa.fasta"
+    """
+    if os.path.isabs(filename):
+        return filename
+    # exist_ok=True: no error if the folder already exists
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    return os.path.join(OUTPUT_DIR, filename)
+
 #-------------------------------------------- SUBMATRIX FUNCTIONS -------------------------------------------
 
 """
@@ -165,6 +216,8 @@ def write_msa(path: str, ids: list[str], msa: list[str], score: int, seed: int) 
     - msa : list[str]. Alignment to write.
     - score : int. Sum-of-pairs score of the alignment.
     - seed : int. Seed used in the run.
+    - path : str. Output file (overwritten if it exists). Its folder is
+      created if needed; use output_path() to place it in OUTPUT.
 
     Raises ValueError: if ids and msa have different lengths.
 
@@ -178,6 +231,11 @@ def write_msa(path: str, ids: list[str], msa: list[str], score: int, seed: int) 
     # 1. One id per row
     if len(ids) != len(msa):
         raise ValueError("ids and msa must have the same length.")
+
+    # 1.1 Create the destination folder if it does not exist (e.g. OUTPUT)
+    folder = os.path.dirname(path)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
 
     # 2. "w" creates the file or overwrites it; `with` closes it at the end
     with open(path, "w") as f:
@@ -253,18 +311,23 @@ def ask_parameters() -> dict:
              patience and output.
     """
     # 1. Substitution matrix first, because load_sequences needs it
-    #    to check that every residue can be scored
+    #    to check that every residue can be scored (file read from INPUT)
     while True:
-        matrix_path = input("Matrix file [blosum62_withx.mat]: ").strip() or "blosum62_withx.mat"
+        matrix_name = input("Matrix file in INPUT [blosum62_withx.mat]: ").strip() or "blosum62_withx.mat"
+        matrix_path = input_path(matrix_name)
         try:
             sub_matrix = read_sub_matrix(matrix_path)
             break
         except (OSError, ValueError, IndexError) as e:
             print(f"Could not read the matrix: {e}")
 
-    # 2. FASTA file (no default): ask until load_sequences raises no error
+    # 2. FASTA file in INPUT (no default): ask until load_sequences raises no error
     while True:
-        fasta_path = input("FASTA file: ").strip()
+        fasta_name = input("FASTA file in INPUT: ").strip()
+        if not fasta_name:
+            print("Please write the name of the FASTA file.")
+            continue
+        fasta_path = input_path(fasta_name)
         try:
             ids, sequences = load_sequences(fasta_path, sub_matrix)
             break
@@ -288,8 +351,9 @@ def ask_parameters() -> dict:
     patience = ask_value("Patience (generations without improvement)", 50, int,
                          lambda v: v >= 1, "Must be an integer >= 1.")
 
-    # 4. Output file
-    output = input("Output file [best_msa.fasta]: ").strip() or "best_msa.fasta"
+    # 4. Output file, written in OUTPUT
+    output_name = input("Output file in OUTPUT [best_msa.fasta]: ").strip() or "best_msa.fasta"
+    output = output_path(output_name)
 
     # 5. Everything in one dictionary
     return {
@@ -421,7 +485,8 @@ def is_valid_msa(msa: list[str], original_sequences: list[str]) -> bool:
     return True
 
 if __name__ == "__main__":
-    FILE = "cytochromes.fa"   # <- Our file 
+    FILE = input_path("cytochromes.fa")   # <- Our file (in INPUT)
+    matrix = read_sub_matrix(input_path("blosum62.mat"))
     ids, seqs = read_fasta(FILE)
     print(len(seqs))                                   # nº of expected seqs
     print([len(s) for s in seqs])                      # expected lenght
@@ -436,5 +501,3 @@ if __name__ == "__main__":
     True
     False
     """
-    matrix = read_sub_matrix("blosum62.mat")
-    print(matrix) #Works 
